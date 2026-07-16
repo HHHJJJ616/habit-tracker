@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>习惯打卡</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+    background: #F0F4F8;
+    color: #1E293B;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 480px;
+    background: #FFF;
+    border-radius: 20px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+
+  /* --- Header --- */
+  .header {
+    background: linear-gradient(135deg, #4A90D9 0%, #5BA3E6 100%);
+    padding: 28px 24px 24px;
+    color: #FFF;
+  }
+
+  .date-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .date-nav__title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  .date-nav__btn {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #FFF;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+
+  .date-nav__btn:hover { background: rgba(255,255,255,0.35); }
+  .date-nav__btn:disabled { opacity: 0.3; cursor: default; }
+  .date-nav__btn svg { width: 18px; height: 18px; fill: none; stroke: #FFF; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .today-badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.25);
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    margin-left: 8px;
+    font-weight: 500;
+    vertical-align: middle;
+  }
+
+  /* --- Progress --- */
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .progress__text {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0.95;
+  }
+
+  .progress__bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .progress__bar-fill {
+    height: 100%;
+    background: #FFF;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  .celebration {
+    font-size: 13px;
+    margin-top: 8px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .celebration.show { opacity: 1; }
+
+  /* --- Main --- */
+  .main {
+    padding: 20px 24px 0;
+  }
+
+  .section-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #94A3B8;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  .empty-msg {
+    text-align: center;
+    color: #94A3B8;
+    font-size: 14px;
+    padding: 32px 0 24px;
+  }
+  .empty-msg svg { width: 40px; height: 40px; stroke: #CBD5E1; margin-bottom: 8px; }
+
+  /* --- Habit item --- */
+  .habit-list { list-style: none; }
+
+  .habit-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid #F1F5F9;
+    transition: opacity 0.2s;
+    position: relative;
+  }
+
+  .habit-item:last-child { border-bottom: none; }
+  .habit-item--readonly { opacity: 0.7; }
+  .habit-item--removing {
+    opacity: 0;
+    transform: translateX(-20px);
+    transition: all 0.25s ease;
+  }
+
+  .habit-item__check {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid #CBD5E1;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+
+  .habit-item__check:hover:not(.habit-item__check--disabled) {
+    border-color: #4A90D9;
+    transform: scale(1.12);
+  }
+
+  .habit-item__check--disabled {
+    cursor: default;
+    border-color: #E2E8F0;
+  }
+
+  .habit-item__check--done {
+    background: #4A90D9;
+    border-color: #4A90D9;
+  }
+
+  .habit-item__check--done:hover:not(.habit-item__check--disabled) {
+    border-color: #3A7BC8;
+    background: #3A7BC8;
+  }
+
+  .habit-item__check svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: #FFF;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: scale(0);
+    transition: all 0.2s ease;
+  }
+
+  .habit-item__check--done svg {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .habit-item__check--animating svg {
+    animation: popCheck 0.35s ease;
+  }
+
+  @keyframes popCheck {
+    0% { opacity: 0; transform: scale(0); }
+    50% { opacity: 1; transform: scale(1.2); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  .habit-item__name {
+    flex: 1;
+    font-size: 16px;
+    font-weight: 500;
+    color: #1E293B;
+    transition: color 0.2s;
+  }
+
+  .habit-item__name--done {
+    color: #94A3B8;
+    text-decoration: line-through;
+  }
+
+  .habit-item__del {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all 0.15s;
+    color: #CBD5E1;
+  }
+
+  .habit-item:hover .habit-item__del { opacity: 1; }
+  .habit-item__del:hover { background: #FEF2F2; color: #EF4444; }
+  .habit-item__del svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  .habit-item--readonly .habit-item__del { display: none; }
+
+  /* --- Footer / Add --- */
+  .footer {
+    padding: 12px 24px 24px;
+  }
+
+  .add-habit {
+    display: flex;
+    gap: 10px;
+  }
+
+  .add-habit input {
+    flex: 1;
+    font-size: 15px;
+    padding: 12px 16px;
+    border: 2px solid #E2E8F0;
+    border-radius: 12px;
+    outline: none;
+    font-family: inherit;
+    color: #1E293B;
+    transition: border-color 0.2s;
+    background: #F8FAFC;
+  }
+
+  .add-habit input:focus {
+    border-color: #4A90D9;
+    background: #FFF;
+  }
+
+  .add-habit input::placeholder { color: #94A3B8; }
+
+  .add-habit__btn {
+    width: 48px;
+    height: 48px;
+    border: none;
+    background: #4A90D9;
+    color: #FFF;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, transform 0.15s;
+  }
+
+  .add-habit__btn:hover { background: #3A7BC8; transform: scale(1.04); }
+  .add-habit__btn:active { transform: scale(0.96); }
+  .add-habit__btn svg { width: 22px; height: 22px; stroke: #FFF; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+
+  .footer-hint {
+    text-align: center;
+    color: #94A3B8;
+    font-size: 13px;
+    padding-top: 14px;
+  }
+
+  .footer-hint a {
+    color: #4A90D9;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .footer-hint a:hover { text-decoration: underline; }
+
+  /* --- Toast --- */
+  .toast {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1E293B;
+    color: #FFF;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* --- Confirm overlay --- */
+  .confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .confirm-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .confirm-box {
+    background: #FFF;
+    border-radius: 16px;
+    padding: 24px 28px 20px;
+    width: 300px;
+    text-align: center;
+    transform: scale(0.92);
+    transition: transform 0.2s ease;
+  }
+  .confirm-overlay.show .confirm-box { transform: scale(1); }
+
+  .confirm-box p {
+    font-size: 16px;
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+
+  .confirm-box__actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .confirm-box__actions button {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+
+  .confirm-box__btn-cancel {
+    background: #F1F5F9;
+    color: #64748B;
+  }
+  .confirm-box__btn-cancel:hover { background: #E2E8F0; }
+
+  .confirm-box__btn-confirm {
+    background: #EF4444;
+    color: #FFF;
+  }
+  .confirm-box__btn-confirm:hover { background: #DC2626; }
+
+  /* --- Responsive --- */
+  @media (max-width: 500px) {
+    body { padding: 8px; align-items: flex-start; padding-top: 24px; }
+    #app { border-radius: 16px; }
+    .header { padding: 20px 16px 18px; }
+    .main { padding: 16px 16px 0; }
+    .footer { padding: 8px 16px 20px; }
+    .habit-item { padding: 13px 0; }
+    .date-nav__title { font-size: 14px; }
+    .habit-item__name { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="date-nav">
+      <button class="date-nav__btn" id="prevDayBtn" aria-label="前一天">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="date-nav__title" id="dateDisplay"></div>
+      <button class="date-nav__btn" id="nextDayBtn" aria-label="后一天">
+        <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+    <div class="progress">
+      <span class="progress__text" id="progressText">今日完成 0/0</span>
+      <div class="progress__bar-wrap">
+        <div class="progress__bar-fill" id="progressFill"></div>
+      </div>
+    </div>
+    <div class="celebration" id="celebration">🎉 全完成啦！太棒了！</div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="section-label" id="sectionLabel">今日打卡</div>
+    <ul class="habit-list" id="habitList"></ul>
+    <div class="empty-msg" id="emptyMsg" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      <p>还没有习惯，添加一个开始打卡吧</p>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer" id="addSection">
+    <div class="add-habit">
+      <input type="text" id="habitInput" placeholder="添加新习惯..." maxlength="20" autocomplete="off">
+      <button class="add-habit__btn" id="addBtn" aria-label="添加">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="footer-hint" id="footerHint" style="display:none;">
+      <a id="backToTodayBtn">← 回到今天</a>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Confirm dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmText">确定要删除这个习惯吗？</p>
+    <div class="confirm-box__actions">
+      <button class="confirm-box__btn-cancel" id="confirmCancel">取消</button>
+      <button class="confirm-box__btn-confirm" id="confirmOk">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== State ===== */
+const STORAGE_KEY = 'habit-tracker';
+
+const DEFAULT_HABITS = [
+  { id: genId(), name: '喝水' },
+  { id: genId(), name: '运动' },
+  { id: genId(), name: '读书' },
+];
+
+let state = { habits: [], records: {} };
+let viewingDate = new Date();
+let pendingDeleteId = null;
+
+function genId() { return 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); }
+
+/* ===== Persistence ===== */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.habits) && parsed.records && typeof parsed.records === 'object') {
+        state = parsed;
+        return;
+      }
+    }
+  } catch (_) { /* ignore */ }
+  state = { habits: DEFAULT_HABITS.map(h => ({ ...h })), records: {} };
+  saveState();
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* ignore */ }
+}
+
+/* ===== Date helpers ===== */
+function getDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + dd;
+}
+
+const WEEK_NAMES = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+
+function formatDate(d) {
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_NAMES[d.getDay()];
+}
+
+function isToday(d) { return getDateKey(d) === getDateKey(new Date()); }
+function isFuture(d) { return getDateKey(d) > getDateKey(new Date()); }
+
+function normalizeDate(d) {
+  const c = new Date(d);
+  c.setHours(0,0,0,0);
+  return c;
+}
+
+function prevDate(d) {
+  const c = new Date(d);
+  c.setDate(c.getDate() - 1);
+  return c;
+}
+
+function nextDate(d) {
+  const c = new Date(d);
+  c.setDate(c.getDate() + 1);
+  return c;
+}
+
+/* ===== Render ===== */
+function render() {
+  const key = getDateKey(viewingDate);
+  const today = isToday(viewingDate);
+  const future = isFuture(viewingDate);
+  const habits = state.habits;
+  const record = state.records[key] || {};
+
+  /* date */
+  const display = document.getElementById('dateDisplay');
+  display.textContent = formatDate(viewingDate);
+  if (today) {
+    if (!display.querySelector('.today-badge')) {
+      const badge = document.createElement('span');
+      badge.className = 'today-badge';
+      badge.textContent = '今天';
+      display.appendChild(badge);
+    }
+  } else {
+    const badge = display.querySelector('.today-badge');
+    if (badge) badge.remove();
+  }
+
+  /* nav buttons */
+  document.getElementById('nextDayBtn').disabled = today || future;
+
+  /* section label */
+  document.getElementById('sectionLabel').textContent = today ? '今日打卡' : formatDate(viewingDate).replace(/星期.$/, '') + ' 打卡记录';
+
+  /* progress */
+  const total = habits.length;
+  const done = habits.filter(h => record[h.id]).length;
+  document.getElementById('progressText').textContent = (today ? '今日完成' : '已完成') + ' ' + done + '/' + total;
+  const pct = total > 0 ? (done / total * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  /* celebration */
+  const cel = document.getElementById('celebration');
+  cel.classList.toggle('show', today && total > 0 && done === total);
+
+  /* habit list */
+  const list = document.getElementById('habitList');
+  const emptyMsg = document.getElementById('emptyMsg');
+
+  if (habits.length === 0) {
+    list.innerHTML = '';
+    emptyMsg.style.display = 'block';
+  } else {
+    emptyMsg.style.display = 'none';
+    list.innerHTML = habits.map(h => {
+      const checked = !!record[h.id];
+      const ro = !today;  // readonly if not today
+      return `
+<li class="habit-item${ro ? ' habit-item--readonly' : ''}" data-id="${h.id}">
+  <button class="habit-item__check${checked ? ' habit-item__check--done' : ''}${ro ? ' habit-item__check--disabled' : ''}" ${ro ? 'disabled' : ''} aria-label="${checked ? '取消完成' : '标记完成'}">
+    <svg viewBox="0 0 24 24"><path d="M6 12l4 4 8-8"/></svg>
+  </button>
+  <span class="habit-item__name${checked ? ' habit-item__name--done' : ''}">${escapeHtml(h.name)}</span>
+  ${!ro ? `<button class="habit-item__del" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>` : ''}
+</li>`;
+    }).join('');
+  }
+
+  /* add section visibility */
+  document.getElementById('addSection').style.display = today ? 'block' : 'none';
+  document.getElementById('footerHint').style.display = today ? 'none' : 'block';
+
+  if (!today) {
+    attachBackToToday();
+  }
+}
+
+function attachBackToToday() {
+  const el = document.getElementById('backToTodayBtn');
+  el.onclick = () => { viewingDate = new Date(); render(); };
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* ===== Actions ===== */
+function toggleHabit(id) {
+  if (!isToday(viewingDate)) return;
+  const key = getDateKey(viewingDate);
+  if (!state.records[key]) state.records[key] = {};
+  const record = state.records[key];
+  const isDone = record[id];
+  record[id] = !isDone ? true : undefined;
+  if (!record[id]) delete record[id];
+  saveState();
+  render();
+
+  /* animation on the checkbox */
+  const items = document.querySelectorAll('.habit-item');
+  for (const item of items) {
+    if (item.dataset.id === id) {
+      const check = item.querySelector('.habit-item__check');
+      if (check) check.classList.add('habit-item__check--animating');
+      setTimeout(() => { if (check) check.classList.remove('habit-item__check--animating'); }, 350);
+      break;
+    }
+  }
+}
+
+function addHabit(name) {
+  name = name.trim();
+  if (!name) return false;
+  if (state.habits.some(h => h.name === name)) {
+    showToast('这个习惯已经存在了');
+    return false;
+  }
+  state.habits.push({ id: genId(), name });
+  saveState();
+  render();
+  return true;
+}
+
+function deleteHabit(id) {
+  state.habits = state.habits.filter(h => h.id !== id);
+  /* clean up orphaned record entries */
+  for (const dateKey of Object.keys(state.records)) {
+    delete state.records[dateKey][id];
+    if (Object.keys(state.records[dateKey]).length === 0) {
+      delete state.records[dateKey];
+    }
+  }
+  saveState();
+  render();
+}
+
+function showConfirm(text, onOk) {
+  const overlay = document.getElementById('confirmOverlay');
+  document.getElementById('confirmText').textContent = text;
+  overlay.classList.add('show');
+
+  const cleanup = () => {
+    overlay.classList.remove('show');
+    document.getElementById('confirmOk').onclick = null;
+    document.getElementById('confirmCancel').onclick = null;
+  };
+
+  document.getElementById('confirmOk').onclick = () => {
+    cleanup();
+    onOk();
+  };
+  document.getElementById('confirmCancel').onclick = cleanup;
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+/* ===== Event listeners ===== */
+function setupEvents() {
+  document.getElementById('prevDayBtn').addEventListener('click', () => {
+    viewingDate = prevDate(viewingDate);
+    render();
+  });
+
+  document.getElementById('nextDayBtn').addEventListener('click', () => {
+    const next = nextDate(viewingDate);
+    if (next > normalizeDate(new Date())) return;
+    viewingDate = next;
+    render();
+  });
+
+  /* habit list delegation */
+  document.getElementById('habitList').addEventListener('click', (e) => {
+    const check = e.target.closest('.habit-item__check');
+    if (check && !check.disabled) {
+      const item = check.closest('.habit-item');
+      if (item) toggleHabit(item.dataset.id);
+      return;
+    }
+
+    const del = e.target.closest('.habit-item__del');
+    if (del) {
+      const item = del.closest('.habit-item');
+      if (item) {
+        const id = item.dataset.id;
+        const habit = state.habits.find(h => h.id === id);
+        if (habit) {
+          showConfirm('确定要删除「' + habit.name + '」吗？\n已完成的打卡记录不受影响。', () => {
+            deleteHabit(id);
+          });
+        }
+      }
+    }
+  });
+
+  /* add habit */
+  const input = document.getElementById('habitInput');
+  const addBtn = document.getElementById('addBtn');
+
+  function handleAdd() {
+    const val = input.value.trim();
+    if (addHabit(val)) input.value = '';
+    input.focus();
+  }
+
+  addBtn.addEventListener('click', handleAdd);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleAdd();
+  });
+
+  /* confirm overlay close on outside click */
+  document.getElementById('confirmOverlay').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('confirmOverlay')) {
+      document.getElementById('confirmOverlay').classList.remove('show');
+    }
+  });
+}
+
+/* ===== Init ===== */
+function init() {
+  loadState();
+  render();
+  setupEvents();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
